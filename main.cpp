@@ -1,414 +1,252 @@
-// ============================================================
-// ПРОГРАММА ДЛЯ ARDUINO NANO
-// Связь с компьютером через USB + дисплей SSD1306 + 3 кнопки
-// ============================================================
-#include <Arduino.h>
-#include <Wire.h>
-#include <Adafruit_GFX.h>
-#include <Adafruit_SSD1306.h>
+// Подключаем библиотеки
+#include <Arduino.h>         // Основная библиотека Arduino
+#include <Wire.h>            // Для работы с I2C (дисплей подключен по I2C)
+#include <Adafruit_GFX.h>    // Графическая библиотека для дисплеев
+#include <Adafruit_SSD1306.h> // Библиотека для дисплея SSD1306
 
 // ===== НАСТРОЙКИ ДИСПЛЕЯ =====
-#define SCREEN_WIDTH 128
-// Ширина дисплея - 128 пикселей 
+#define SCREEN_WIDTH 128     // Ширина дисплея в пикселях
+#define SCREEN_HEIGHT 64     // Высота дисплея в пикселях
+#define OLED_RESET -1        // Пин сброса (-1 означает не используется)
+#define SCREEN_ADDRESS 0x3C  // Адрес дисплея на шине I2C
 
-#define SCREEN_HEIGHT 64
-// Высота дисплея - 64 пикселя
-
-#define OLED_RESET -1
-// Пин для сброса дисплея
-// -1 означает "не используется" (у нас дисплей подключен по I2C без пина сброса)
-
-#define SCREEN_ADDRESS 0x3C
-// I2C-Адрес дисплея 
-// Обычно 0x3C или 0x3D 
-
-// ===== СОЗДАЁМ ОБЪЕКТ ДИСПЛЕЯ =====
+// Создаем объект дисплея
 Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, OLED_RESET);
-// display - имя обьекта
-// Параметры: ширина, высота, I2C соединение (&Wire), пин сброса
 
-// ===== НОМЕРА ПИНОВ ДЛЯ КНОПОК =====
-const uint8_t BTN1 = 2;
-// Кнопка 1 подключена к цифровому пину D2
+// ===== ПИНЫ =====
+const uint8_t BTN1 = 2;   // Кнопка 1 подключена к пину D2
+const uint8_t BTN2 = 3;   // Кнопка 2 подключена к пину D3
+const uint8_t BTN3 = 4;   // Кнопка 3 подключена к пину D4
+const uint8_t LED_PIN = 13; // Светодиод на пине D13 (встроенный)
 
-const uint8_t BTN2 = 3;
-// Кнопка 2 подключена к пину D3
+// ===== ПЕРЕМЕННЫЕ ДЛЯ КНОПОК =====
+bool lastBtn1 = HIGH;           // Предыдущее состояние кнопки 1
+bool lastBtn2 = HIGH;           // Предыдущее состояние кнопки 2
+bool lastBtn3 = HIGH;           // Предыдущее состояние кнопки 3
+unsigned long lastBtn1Time = 0; // Время последнего нажатия кнопки 1
+unsigned long lastBtn2Time = 0; // Время последнего нажатия кнопки 2
+unsigned long lastBtn3Time = 0; // Время последнего нажатия кнопки 3
+const unsigned long debounceDelay = 50; // Задержка для устранения "дребезга" (мс)
 
-const uint8_t BTN3 = 4;
-// Кнопка 3 подключена к пину D4
+// ===== ПЕРЕМЕННЫЕ ДЛЯ СВЕТОДИОДА =====
+String ledMode = "OFF";           // Текущий режим светодиода
+unsigned long lastBlinkTime = 0;  // Время последнего мигания
+unsigned long blinkInterval = 500; // Интервал мигания (мс)
+unsigned long lastFadeTime = 0;   // Время последнего изменения яркости
+const unsigned long fadeInterval = 30; // Интервал изменения яркости (мс)
+int fadeValue = 0;                // Текущая яркость (0-255)
+int fadeDirection = 5;            // Направление изменения яркости (+ или -)
+int blinkFrequency = 5;           // Частота мигания (1-10)
 
-// ===== ПЕРЕМЕННЫЕ ДЛЯ ХРАНЕНИЯ СОСТОЯНИЙ КНОПОК =====
-bool lastBtn1 = HIGH;
-// Предыдущее состояние кнопки 1
-// HIGH означает 5 вольт (кнопка НЕ нажата когда используем INPUT_PULLUP)
-// LOW означает 0 вольт (кнопка НАЖАТА)
+// ===== БУФЕР ДЛЯ ПРИЁМА =====
+String inputBuffer = ""; // Буфер для накопления данных из Serial
 
-bool lastBtn2 = HIGH;
-// Предыдущее состояние кнопки 2
-
-bool lastBtn3 = HIGH;
-// Предыдущее состояние кнопки 3
-
-// ===== ПЕРЕМЕННЫЕ ДЛЯ ЗАЩИТЫ ОТ ДРЕБЕЗГА =====
-unsigned long lastBtn1Time = 0;
-// Время последнего нажатия кнопки 1 (в миллисекундах)
-
-unsigned long lastBtn2Time = 0;
-// Время последнего нажатия кнопки 2
-
-unsigned long lastBtn3Time = 0;
-// Время последнего нажатия кнопки 3
-
-const unsigned long debounceDelay = 50;
-// Задержка защиты от дребезга - 50 миллисекунд
-// Если кнопку нажали повторно раньше чем через 50 мс - игнорируем
-// 50 мс = 0.05 секунды (человек этого не заметит)
-
-// ===== БУФЕР ДЛЯ ПРИЁМА ДАННЫХ ИЗ КОМПЬЮТЕРА =====
-String inputBuffer = "";
-// Пустая строка для накопления символов
-// Данные могут приходить по частям: "DIS", "PLA", "Y:Hi"
-// Мы их собираем в эту строку пока не получим символ конца строки (\n)
-
-// ===== ФУНКЦИЯ ОТОБРАЖЕНИЯ ТЕКСТА НА ДИСПЛЕЕ =====
-// String text - параметр функции (текст который нужно показать)
+// ===== ФУНКЦИЯ ОТОБРАЖЕНИЯ ТЕКСТА =====
 void displayText(String text) {
-    // Эта функция показывает текст КРУПНЫМ шрифтом
-    
-    display.clearDisplay();
-    // Очищаем дисплей (делаем все пиксели чёрными)
-    
-    display.setTextSize(2);
-    // Устанавливаем размер текста
-    // 1 = самый мелкий, 2 = средний, 3 = крупный
-    // Размер 2 означает что каждая буква будет 12×16 пикселей
-    
-    display.setTextColor(SSD1306_WHITE);
-    // Цвет текста - белый
-    // У нашего дисплея только 2 цвета: чёрный (выкл) и белый (вкл)
-    
-    display.setCursor(0, 0);
-    // Устанавливаем позицию курсора (откуда начинать писать)
-    // (0, 0) означает левый верхний угол
-    // Первое число - X (горизонталь), второе - Y (вертикаль)
-    
-    display.println(text);
-    // Выводим текст на дисплей
-    // println = print line (напечатать строку)
-    // Пока это только в памяти, на экране ещё не видно!
-    
-    display.display();
-    // Обновляем дисплей - показываем что нарисовали
-    // Это как нажать кнопку "применить изменения"
+    display.clearDisplay();      // Очищаем дисплей
+    display.setTextSize(1);      // Устанавливаем размер текста (1 = маленький)
+    display.setTextColor(SSD1306_WHITE); // Белый текст
+    display.setCursor(0, 0);     // Устанавливаем курсор в левый верхний угол
+    display.println(text);       // Выводим текст
+    display.display();           // Показываем на дисплее
 }
 
-// ===== ФУНКЦИЯ ДЛЯ ДЛИННОГО ТЕКСТА С ПЕРЕНОСОМ =====
+// ===== ОБНОВЛЕНИЕ ИНТЕРВАЛА МИГАНИЯ =====
+void updateBlinkInterval() {
+    // Преобразуем частоту 1-10 в интервал 1900-100 мс
+    // Чем больше частота, тем меньше интервал (быстрее мигает)
+    blinkInterval = 2100 - (blinkFrequency * 200);
+}
 
-void displayTextWrapped(String text) {
-    // Эта функция показывает длинный текст МЕЛКИМ шрифтом
-    // И переносит его на новые строки если не влезает
+// ===== УПРАВЛЕНИЕ СВЕТОДИОДОМ =====
+void setLedMode(String mode) {
+    ledMode = mode; // Сохраняем новый режим
     
-    display.clearDisplay();
-    // Очищаем дисплей
-    
-    display.setTextSize(1);
-    // Размер 1 - самый мелкий шрифт (6×8 пикселей на букву)
-    
-    display.setTextColor(SSD1306_WHITE);
-    // Белый цвет
-    
-    display.setCursor(0, 0);
-    // Начинаем с левого верхнего угла
-    
-    // ===== РАЗБИВАЕМ ТЕКСТ НА СТРОКИ =====
-    // При размере 1 на одну строку влезает примерно 21 символ
-    // (ширина дисплея 128 пикселей ÷ 6 пикселей на символ ≈ 21)
-    
-    int maxCharsPerLine = 21;
-    // Максимум символов в одной строке
-    
-    size_t  startPos = 0;
-    // Позиция с которой начинаем брать символы
-    // Сначала 0 (начало текста)
-
-    size_t textLength = text.length();  // Сохраняем в size_t
-    
-    // Цикл while - "пока условие истинно, делай..."
-    while (startPos < textLength) {
-        size_t endPos = min(startPos + maxCharsPerLine, textLength);
-        
-        // Берём кусок текста длиной до 21 символа
-        String line = text.substring(startPos, endPos);
-        // substring(start, end) - берёт часть строки от start до end
-        // min(a, b) - возвращает меньшее из двух чисел
-        // Это чтобы не выйти за границы строки на последнем куске
-        // Важно: substring(start, end) берёт с start ДО end, НЕ включая end!
-        
-        display.println(line);
-        // Выводим строку (автоматически перейдёт на следующую строку)
-        
-        startPos += maxCharsPerLine;
-        // Сдвигаем позицию на 21 символ вперёд
-        // += означает "увеличить на" (то же что startPos = startPos + maxCharsPerLine)
+    if (mode == "OFF") {
+        digitalWrite(LED_PIN, LOW);   // Выключаем светодиод
+        Serial.println("LED_OFF_OK"); // Отправляем подтверждение
+    } 
+    else if (mode == "ON") {
+        digitalWrite(LED_PIN, HIGH);  // Включаем светодиод
+        Serial.println("LED_ON_OK");  // Отправляем подтверждение
     }
-    
-    display.display();
-    // Показываем всё что нарисовали
+    else if (mode == "BLINK") {
+        lastBlinkTime = millis();     // Запоминаем время
+        digitalWrite(LED_PIN, HIGH);  // Включаем светодиод
+        updateBlinkInterval();        // Обновляем интервал мигания
+        Serial.println("LED_BLINK_OK"); // Отправляем подтверждение
+    }
+    else if (mode == "FADE") {
+        fadeValue = 0;                // Начинаем с минимальной яркости
+        fadeDirection = 5;            // Будем увеличивать яркость
+        analogWrite(LED_PIN, fadeValue); // Устанавливаем яркость (ШИМ)
+        Serial.println("LED_FADE_OK"); // Отправляем подтверждение
+    }
 }
 
-// ===== ФУНКЦИЯ SETUP - НАЧАЛЬНАЯ НАСТРОЙКА =====
+// ===== ЭФФЕКТЫ СВЕТОДИОДА =====
+void updateLedEffects() {
+    unsigned long currentMillis = millis(); // Текущее время
+    
+    if (ledMode == "BLINK") {
+        // Режим мигания
+        if (currentMillis - lastBlinkTime >= blinkInterval) {
+            // Если прошло достаточно времени
+            digitalWrite(LED_PIN, !digitalRead(LED_PIN)); // Меняем состояние
+            lastBlinkTime = currentMillis; // Обновляем время
+        }
+    }
+    else if (ledMode == "FADE") {
+        // Режим "дыхания"
+        if (currentMillis - lastFadeTime >= fadeInterval) {
+            fadeValue += fadeDirection; // Изменяем яркость
+            
+            // Если достигли минимума - начинаем увеличивать
+            if (fadeValue <= 0) {
+                fadeValue = 0;
+                fadeDirection = 5; // Теперь увеличиваем
+            } 
+            // Если достигли максимума - начинаем уменьшать
+            else if (fadeValue >= 255) {
+                fadeValue = 255;
+                fadeDirection = -5; // Теперь уменьшаем
+            }
+            
+            analogWrite(LED_PIN, fadeValue); // Устанавливаем новую яркость
+            lastFadeTime = currentMillis;    // Обновляем время
+        }
+    }
+}
+
+// ===== SETUP (выполняется один раз при запуске) =====
 void setup() {
-    // ===== 1. НАСТРАИВАЕМ КНОПКИ =====
+    // Настраиваем пины
+    pinMode(BTN1, INPUT_PULLUP);  // Кнопка 1 с подтяжкой к питанию
+    pinMode(BTN2, INPUT_PULLUP);  // Кнопка 2 с подтяжкой к питанию
+    pinMode(BTN3, INPUT_PULLUP);  // Кнопка 3 с подтяжкой к питанию
+    pinMode(LED_PIN, OUTPUT);     // Светодиод как выход
+    digitalWrite(LED_PIN, LOW);   // Выключаем светодиод
     
-    pinMode(BTN1, INPUT_PULLUP);
-    // pinMode - устанавливаем режим работы пина
-    // INPUT_PULLUP означает:
-    // - INPUT = пин работает как ВХОД (читаем данные)
-    // - PULLUP = внутри Arduino включен "подтягивающий резистор"
-    //   Он "подтянет" напряжение к +5В когда кнопка не нажата
-    //   При нажатии кнопки замыкаем пин на землю (0В)
-    // Когда кнопка не нажата: PIN видит 5V через резистор → HIGH
-    // Когда кнопка нажата: PIN соединяется с GND → LOW
-    // Так мы экономим на внешних резисторах!
+    // Настраиваем Serial связь
+    Serial.begin(115200);  // Скорость 115200 бит/с
+    delay(1000);           // Ждем секунду для стабилизации
     
-    pinMode(BTN2, INPUT_PULLUP);
-    // То же для кнопки 2
-    
-    pinMode(BTN3, INPUT_PULLUP);
-    // То же для кнопки 3
-    
-    // ===== 2. ЗАПУСКАЕМ SERIAL (СВЯЗЬ С КОМПЬЮТЕРОМ) =====
-    
-    Serial.begin(115200);
-    // Serial - объект для связи через USB
-    // begin(115200) - начать работу со скоростью 115200 бит/сек
-    // ВАЖНО: скорость должна совпадать с настройкой в браузере!
-    
-    delay(1000);
-    // Ждём 1000 миллисекунд = 1 секунду
-    // Даём время USB соединению стабилизироваться
-    
-    // ===== 3. ИНИЦИАЛИЗИРУЕМ ДИСПЛЕЙ =====
-    if(!display.begin(SSD1306_SWITCHCAPVCC, SCREEN_ADDRESS)) {
-        // display.begin() пытается инициализировать дисплей
-        // Возвращает true если успешно, false если не получилось
-        // !display.begin() означает "если НЕ получилось"
-        
-        Serial.println("DISPLAY_ERROR");
-        // Отправляем в компьютер сообщение об ошибке
-        
-        for(;;);
-        // Бесконечный пустой цикл - программа зависнет здесь
-        // for(;;) означает "повторять вечно ничего не делая"
-        // Используется если без дисплея работать нельзя
-        // ПРИМЕЧАНИЕ: можешь убрать эту строку если хочешь чтобы 
-        // программа работала даже без дисплея (кнопки будут работать)
+    // Инициализация дисплея
+    if (display.begin(SSD1306_SWITCHCAPVCC, SCREEN_ADDRESS)) {
+        // Если дисплей инициализирован успешно
+        display.clearDisplay();  // Очищаем
+        display.setTextSize(2);  // Большой текст
+        display.setTextColor(SSD1306_WHITE); // Белый цвет
+        display.setCursor(0, 0); // В левый верхний угол
+        display.println("Arduino"); // Пишем "Arduino"
+        display.println("Ready!");  // Пишем "Ready!"
+        display.display();  // Показываем
+        delay(2000);        // Ждем 2 секунды
+        display.clearDisplay(); // Очищаем
+        display.display();  // Показываем пустой экран
     }
     
-    // ===== 4. ПОКАЗЫВАЕМ ПРИВЕТСТВИЕ НА ДИСПЛЕЕ =====
-    
-    display.clearDisplay();
-    // Очищаем дисплей
-    
-    display.setTextSize(2);
-    // Крупный шрифт
-    
-    display.setTextColor(SSD1306_WHITE);
-    // Белый цвет
-    
-    display.setCursor(0, 0);
-    // Начало координат
-    
-    display.println("Arduino");
-    // Пишем "Arduino" и переходим на новую строку
-    
-    display.println("Ready!");
-    // Пишем "Ready!" на следующей строке
-    
-    display.display();
-    // Показываем на экране
-    
-    delay(2000);
-    // Ждём 2000 мс = 2 секунды (чтобы успели прочитать)
-    
-    // ===== 5. ОЧИЩАЕМ ДИСПЛЕЙ =====
-    
-    display.clearDisplay();
-    // Очищаем экран
-    
-    display.display();
-    // Применяем (показываем чистый экран)
-    
-    // ===== 6. ОТПРАВЛЯЕМ СООБЩЕНИЕ О ГОТОВНОСТИ =====
-    
-    Serial.println("ARDUINO_READY");
-    // Отправляем в компьютер "я готов к работе!"
-    // Браузер получит это сообщение и покажет в логе
+    Serial.println("ARDUINO_READY"); // Сообщаем, что готовы
+    inputBuffer.reserve(500);        // Резервируем память для буфера
 }
 
-// ===== ФУНКЦИЯ LOOP - ОСНОВНОЙ ЦИКЛ =====
+// ===== LOOP (выполняется постоянно) =====
 void loop() {
-    // ===== ЧАСТЬ 1: ЧИТАЕМ ДАННЫЕ ИЗ КОМПЬЮТЕРА =====
+    // ===== ЧИТАЕМ SERIAL (данные с компьютера) =====
     while (Serial.available() > 0) {
-        // Serial.available() - сколько байт данных ждут в буфере
-        // > 0 означает "больше чем 0" (есть данные для чтения)
-        // Этот цикл выполняется пока есть непрочитанные данные
+        char c = Serial.read(); // Читаем один символ
         
-        char inChar = (char)Serial.read();
-        // Serial.read() - читаем один байт (число от 0 до 255)
-        // (char) - преобразуем число в символ (букву)
-        // Сохраняем символ в переменную inChar
-        
-        if (inChar == '\n') {
-            // Если получили символ новой строки (Enter)
-            // '\n' - специальный символ "перевод строки"
-            // Это значит что сообщение закончилось!
-            
-            // ===== ПРОВЕРЯЕМ ЧТО ЗА КОМАНДА ПРИШЛА =====
-            
-            if (inputBuffer.startsWith("DISPLAY:")) {
-                // startsWith("DISPLAY:") - проверяет начинается ли строка с "DISPLAY:"
-                // Команда должна быть вида: DISPLAY:Привет мир
+        if (c == '\n') {
+            // Если получили символ новой строки - команда завершена
+            if (inputBuffer.length() > 0) {
+                String cmd = inputBuffer; // Копируем команду
+                cmd.trim(); // Убираем пробелы по краям
                 
-                // Извлекаем текст после "DISPLAY:"
-                String textToDisplay = inputBuffer.substring(8);
-                // substring(8) - берём всё начиная с позиции 8
-                // "DISPLAY:" это 8 символов, значит текст начинается с 8-го
-                
-                if (textToDisplay.length() > 0) {
-                    // Если текст НЕ пустой
-                    
-                    // Выбираем функцию в зависимости от длины текста
-                    if (textToDisplay.length() <= 10) {
-                        // Короткий текст (до 10 символов) - крупный шрифт
-                        displayText(textToDisplay);
-                    } else {
-                        // Длинный текст (больше 10 символов) - мелкий шрифт
-                        displayTextWrapped(textToDisplay);
-                    }
-                    
-                    Serial.println("DISPLAY_OK");
-                    // Отправляем подтверждение что всё хорошо
-                    
-                } else {
-                    // Если текст пустой - просто очищаем дисплей
-                    display.clearDisplay();
-                    display.display();
-                    Serial.println("DISPLAY_OK");
+                // DISPLAY команда (отправка текста на дисплей)
+                if (cmd.startsWith("DISPLAY:")) {
+                    String text = cmd.substring(8); // Берем текст после "DISPLAY:"
+                    text.trim(); // Убираем пробелы
+                    displayText(text); // Выводим текст на дисплей
+                    Serial.println("DISPLAY_OK"); // Отправляем подтверждение
                 }
+                // LED команды (управление светодиодом)
+                else if (cmd.startsWith("LED:")) {
+                    String ledCmd = cmd.substring(4); // Берем команду после "LED:"
+                    ledCmd.trim(); // Убираем пробелы
+                    
+                    // Включить светодиод
+                    if (ledCmd == "ON") {
+                        setLedMode("ON");
+                    }
+                    // Выключить светодиод
+                    else if (ledCmd == "OFF") {
+                        setLedMode("OFF");
+                    }
+                    // Режим мигания
+                    else if (ledCmd == "BLINK") {
+                        setLedMode("BLINK");
+                    }
+                    // Режим "дыхания"
+                    else if (ledCmd == "FADE") {
+                        setLedMode("FADE");
+                    }
+                    // Установка частоты мигания
+                    else if (ledCmd.startsWith("FREQ:")) {
+                        int freq = ledCmd.substring(5).toInt(); // Преобразуем в число
+                        if (freq >= 1 && freq <= 10) {
+                            blinkFrequency = freq; // Сохраняем частоту
+                            updateBlinkInterval(); // Обновляем интервал
+                            Serial.println("LED_FREQ_OK"); // Подтверждение
+                        }
+                    }
+                }
+                
+                inputBuffer = ""; // Очищаем буфер для следующей команды
             }
-            
-            // Очищаем буфер для следующей команды
-            inputBuffer = "";
-            // Делаем строку пустой
-            
-        } else {
-            // Если это НЕ символ новой строки - добавляем в буфер
-            inputBuffer += inChar;
-            // ===== ЗАЩИТА ОТ ПЕРЕПОЛНЕНИЯ БУФЕРА =====
-            if (inputBuffer.length() > 200) {
-                // Если в буфере больше 200 символов - что-то не так!
-                // Нормальная команда короче
-                inputBuffer = "";
-                // Очищаем буфер (на всякий случай)
+        }
+        else if (c != '\r') {
+            // Если не символ возврата каретки - добавляем в буфер
+            inputBuffer += c;
+            // Защита от переполнения
+            if (inputBuffer.length() > 500) {
+                inputBuffer = ""; // Если слишком много - очищаем
             }
         }
     }
     
-    // ===== ЧАСТЬ 2: ПРОВЕРЯЕМ КНОПКИ =====
-    // Теперь проверяем нажаты ли физические кнопки на Arduino
+    // ===== ЭФФЕКТЫ СВЕТОДИОДА =====
+    updateLedEffects(); // Обновляем состояние светодиода
     
-    // ----- КНОПКА 1 (пин D2) -----
+    // ===== КНОПКИ =====
+    unsigned long currentMillis = millis(); // Текущее время
     
-    bool btn1 = digitalRead(BTN1);
-    // digitalRead() - читаем состояние пина
-    // Возвращает HIGH (5В) или LOW (0В)
-    // При INPUT_PULLUP: HIGH = не нажата, LOW = нажата
-    
-    // Проверяем: кнопка сейчас НАЖАТА (btn1 == LOW)
-    // И в прошлый раз была ОТПУЩЕНА (lastBtn1 == HIGH)
-    if (btn1 == LOW && lastBtn1 == HIGH) {
-        // Это означает что произошло НАЖАТИЕ (переход с HIGH на LOW)
-        
-        // Проверяем защиту от дребезга
-        if (millis() - lastBtn1Time > debounceDelay) {
-            // millis() - возвращает сколько миллисекунд прошло с включения Arduino
-            // millis() - lastBtn1Time = сколько времени прошло с последнего нажатия
-            // > debounceDelay означает "прошло больше 50 мс"
-            // Тип unsigned long может хранить числа от 0 до 4,294,967,295
-            // При 4,294,967,295 мс = 49.7 дня Arduino переполнится (начнёт с 0)
-            // Для нашей программы это не важно - кто 50 дней кнопку держать будет?
-            
-            // Отправляем сообщение в компьютер
-            Serial.println("BTN1_PRESSED");
-            
-            Serial.flush();
-            // flush() - ждать пока все данные отправятся
-            // Гарантирует что сообщение ушло полностью
-            
-            // ОПЦИОНАЛЬНО: показываем на дисплее какую кнопку нажали
-            displayText("BTN 1");
-            // Показываем "BTN 1" крупным шрифтом
-            
-            // delay(500);
-            // // Ждём полсекунды чтобы успели увидеть
-            // display.clearDisplay();
-
-            display.display();
-            // Очищаем дисплей
-            
-            // Обновляем время последнего нажатия
-            lastBtn1Time = millis();
-        }
+    // Кнопка 1
+    bool btn1 = digitalRead(BTN1); // Читаем состояние
+    if (btn1 == LOW && lastBtn1 == HIGH && (currentMillis - lastBtn1Time > debounceDelay)) {
+        // Если кнопка нажата (LOW), была отпущена и прошло достаточно времени
+        Serial.println("BTN1_PRESSED"); // Отправляем сообщение
+        displayText("BTN 1"); // Показываем на дисплее
+        lastBtn1Time = currentMillis; // Запоминаем время нажатия
     }
+    lastBtn1 = btn1; // Сохраняем состояние для следующего цикла
     
-    // Сохраняем текущее состояние как "предыдущее" для следующего цикла
-    lastBtn1 = btn1;
-    
-    // ----- КНОПКА 2 (пин D3) -----
-    // То же самое для кнопки 2
-    
+    // Кнопка 2
     bool btn2 = digitalRead(BTN2);
-    
-    if (btn2 == LOW && lastBtn2 == HIGH) {
-        if (millis() - lastBtn2Time > debounceDelay) {
-            Serial.println("BTN2_PRESSED");
-            Serial.flush();
-            
-            displayText("BTN 2");
-            // delay(500);
-            // display.clearDisplay();
-            display.display();
-            
-            lastBtn2Time = millis();
-        }
+    if (btn2 == LOW && lastBtn2 == HIGH && (currentMillis - lastBtn2Time > debounceDelay)) {
+        Serial.println("BTN2_PRESSED");
+        displayText("BTN 2");
+        lastBtn2Time = currentMillis;
     }
     lastBtn2 = btn2;
     
-    // ----- КНОПКА 3 (пин D4) -----
-    // То же самое для кнопки 3
-    
+    // Кнопка 3
     bool btn3 = digitalRead(BTN3);
-    
-    if (btn3 == LOW && lastBtn3 == HIGH) {
-        if (millis() - lastBtn3Time > debounceDelay) {
-            Serial.println("BTN3_PRESSED");
-            Serial.flush();
-            
-            displayText("BTN 3");
-            // delay(500);
-            // display.clearDisplay();
-            display.display();
-            
-            lastBtn3Time = millis();
-        }
+    if (btn3 == LOW && lastBtn3 == HIGH && (currentMillis - lastBtn3Time > debounceDelay)) {
+        Serial.println("BTN3_PRESSED");
+        displayText("BTN 3");
+        lastBtn3Time = currentMillis;
     }
     lastBtn3 = btn3;
     
-    // ===== МАЛЕНЬКАЯ ПАУЗА =====
-    delay(10);
-    // Ждём 10 миллисекунд перед следующим циклом
-    // Это уменьшает нагрузку на процессор Arduino
-    // И делает работу программы более стабильной
+    delay(10); // Небольшая задержка для стабильности
 }
-

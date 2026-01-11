@@ -2,891 +2,1032 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <!-- UTF-8 - кодировка, чтобы браузер понимал русские буквы и эмодзи -->
-    
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <!-- Это нужно для телефонов - страница должна подстраиваться под размер экрана -->
+    <title>🚀 Arduino WEB Dashboard</title>
     
-    <title>Arduino WEB</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     
     <style>
-       
-        /* body это всё тело страницы */
+        :root {
+            --primary: #3498db;
+            --secondary: #2ecc71;
+            --danger: #e74c3c;
+            --warning: #f39c12;
+            --dark: #2c3e50;
+            --light: #ecf0f1;
+            --gray: #95a5a6;
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
         body {
-            font-family: Arial, sans-serif;  /* Шрифт текста */
-            max-width: 900px;                /* Максимальная ширина 900 пикселей */
-            margin: 0 auto;                  /* Центрируем страницу (auto = автоматически) */
-            padding: 20px;                   /* Отступы от краёв по 20 пикселей */
-            background: #f0f2f5;           /* Светло-серый фон */
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: #333;
         }
         
-        /* Контейнер */
         .container {
-            background: white;                      /* Белый фон */
-            border-radius: 12px;                      /* Скруглённые углы (радиус 12px) */
-            padding: 25px;                            /* Внутренние отступы */
-            margin-top: 20px;                         /* ⬇Отступ сверху */
-            box-shadow: 0 2px 8px rgba(0,0,0,0.1);  /* Тень (делает объём) */
+            max-width: 1200px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
         }
         
-        /* Все кнопки на странице */
-        button {
-            padding: 12px 24px;              /* Отступы внутри кнопки (верх/низ левый/правый) */
-            font-size: 16px;                 /* Размер текста 16 пикселей */
-            margin: 5px;                     /* Отступы вокруг кнопки */
-            cursor: pointer;                 /* При наведении курсор превращается в руку */
-            border: none;                    /* Убираем стандартную рамку */
-            border-radius: 6px;              /* Скруглённые углы */
-            transition: all 0.3s;            /* Плавная анимация изменений за 0.3 секунды */
-            font-weight: 500;                /* Полужирный шрифт */
+        header {
+            background: linear-gradient(to right, var(--primary), var(--secondary));
+            color: white;
+            padding: 25px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
         }
         
-        /* Кнопка когда она отключена (disabled) */
-        button:disabled {
-            opacity: 0.5;        /* Делаем полупрозрачной (0.5 = 50% прозрачности) */
-            cursor: not-allowed; /* Курсор показывает что нельзя нажать */
+        .header-left h1 {
+            font-size: 28px;
+            display: flex;
+            align-items: center;
+            gap: 15px;
         }
         
-        /* Кнопка "Подключиться к Arduino" */
-        #connectBtn {
-            background-color: #28a745;  /* 🟢 Зелёный цвет фона */
-            color: white;               /* ⚪ Белый текст */
-        }
-        /* :hover означает "когда навели мышку" и :not(:disabled) - "если не отключена" */
-        #connectBtn:hover:not(:disabled) {
-            background-color: #218838;   /* 🟩 Чуть темнее зелёный */
-            transform: translateY(-2px); /* ⬆️ Поднимаем кнопку на 2px вверх */
-            box-shadow: 0 4px 12px rgba(40,167,69,0.3); /* 🌑 Большая тень */
+        .header-right {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            flex-wrap: wrap;
         }
         
-        /* Кнопка "Отключиться" - красная */
-        #disconnectBtn {
-            background-color: #dc3545;  /* 🔴 Красный цвет фона" */
-            color: white; /* Цвет шрифта */
-        }
-        #disconnectBtn:hover:not(:disabled) {
-            background-color: #c82333;   /* 🟥 Темнее красный */
-            transform: translateY(-2px); /* ⬆️ Поднимаем кнопку на 2px вверх */
-            box-shadow: 0 4px 12px rgba(220,53,69,0.3); /* 🌑 Большая тень */
-        }
-        
-        /* Кнопка "Очистить лог" - серая */
-        #clearBtn {
-            background-color: #6c757d;  /* ⚫ Серый нейтральный */
-            color: white; /* Цвет шрифта */
-        }
-        #clearBtn:hover {
-            background-color: #5a6268;  /* ⚫ Темно-серый при наведении */
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
         }
         
-        /* Блок статуса подключения -- где отображается "Подключено к Arduino" и "Не подключено" */
-        .status {
-            margin: 20px 0;      /* Отступы сверху и снизу */
-            padding: 15px;       /* Внутренние отступы */
-            border-radius: 8px;  /* Скруглённые углы */
-            font-weight: bold;   /* Жирный шрифт */
-            text-align: center;  /* Текст по центру */
-            transition: all 0.3s; /* Плавная анимация */
+        .btn-primary {
+            background: var(--primary);
+            color: white;
         }
         
-        /* Статус когда ПОДКЛЮЧЕНО */
-        .connected {
-            background-color: #d4edda;  /* 🟢 Светло-зелёный фон */
-            color: #155724;             /* 🟩 Тёмно-зелёный текст */
-            border: 2px solid #c3e6cb;  /* 🟢 Зелёная рамка */
+        .btn-primary:hover:not(:disabled) {
+            background: #2980b9;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(52, 152, 219, 0.4);
         }
         
-        /* Статус когда НЕ ПОДКЛЮЧЕНО */
-        .disconnected {
-            background-color: #f8d7da;  /* 🔴 Светло-красный фон */
-            color: #721c24;             /* 🟥 Тёмно-красный текст */
-            border: 2px solid #f5c6cb;  /* 🔴 Красная рамка */
+        .btn-success {
+            background: var(--secondary);
+            color: white;
         }
         
-        /* Блок управления дисплеем - где вводим текст (Отправка текста на дисплей SSD1306) */
-        .display-control {
-            background: #f8f9fa;        /* Светло-серый фон */
-            padding: 20px;              /* Внутренние отступы */
-            border-radius: 8px;         /* Скруглённые углы */
-            margin: 20px 0;             /* Отступы сверху и снизу */
-            border: 2px solid #e9ecef;  /* Светло-серая рамка */
+        .btn-success:hover:not(:disabled) {
+            background: #27ae60;
+            transform: translateY(-2px);
         }
         
-        /* Заголовок внутри блока управления дисплеем */
-        .display-control h3 {
-            margin-top: 0;           /* Убираем отступ сверху */
-            color: #495057;        /* Тёмно-серый цвет текста */
-            display: flex;           /* Flexbox - элементы в ряд */
-            align-items: center;     /* Выравниваем по вертикали */
-            gap: 10px;               /* Расстояние между элементами */
+        .btn-danger {
+            background: var(--danger);
+            color: white;
         }
         
-        /* Группа: поле ввода + кнопка */
+        .btn-danger:hover:not(:disabled) {
+            background: #c0392b;
+            transform: translateY(-2px);
+        }
+        
+        .btn-warning {
+            background: var(--warning);
+            color: white;
+        }
+        
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none !important;
+        }
+        
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: bold;
+            padding: 10px 15px;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.2);
+        }
+        
+        .status-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+        
+        .connected .status-dot {
+            background: #2ecc71;
+            box-shadow: 0 0 10px #2ecc71;
+        }
+        
+        .disconnected .status-dot {
+            background: #e74c3c;
+            box-shadow: 0 0 10px #e74c3c;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        
+        main {
+            padding: 30px;
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 30px;
+        }
+        
+        .card {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+            margin-bottom: 25px;
+            border: 1px solid #eee;
+        }
+        
+        .card-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 20px;
+            color: var(--dark);
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid var(--light);
+        }
+        
+        .card-title i {
+            color: var(--primary);
+        }
+        
+        .form-group {
+            margin-bottom: 20px;
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: var(--dark);
+        }
+        
         .input-group {
-            display: flex;    /* Элементы в ряд */
-            gap: 10px;        /* Расстояние между полем и кнопкой */
-            margin-top: 15px; /* Отступ сверху */
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
         }
         
-        /* Поле для ввода текста */
         #displayInput {
-            flex: 1;                       /* Занимает всё доступное место */
-            padding: 12px;                 /* Внутренние отступы */
-            font-size: 16px;               /* Размер текста */
-            border: 2px solid #ced4da;   /* Серая рамка */
-            border-radius: 6px;            /* Скруглённые углы */
-            font-family: monospace;        /* Моноширинный шрифт (как в редакторе кода) */
-            transition: border-color 0.3s; /* Плавное изменение цвета рамки */
+            flex: 1;
+            padding: 12px;
+            font-size: 16px;
+            border: 2px solid #ced4da;
+            border-radius: 6px;
+            font-family: monospace;
+            transition: border-color 0.3s;
         }
         
-        /* Поле ввода когда оно активно (кликнули в него) */
         #displayInput:focus {
-            outline: none;                               /* Убираем стандартную обводку */
-            border-color: #007bff;                     /* Синяя рамка */
-            box-shadow: 0 0 0 3px rgba(0,123,255,0.1); /* Синее свечение */
+            outline: none;
+            border-color: #007bff;
+            box-shadow: 0 0 0 3px rgba(0,123,255,0.1);
         }
         
-        /* Кнопка "Отправить" */
-        #sendBtn {
-            background-color: #007bff;  /* 🔵 Синий фон */
-            color: white;               /* ⚪ Белый шрифт */
-            min-width: 120px;             /* 📏 Минимальная ширина */
-        }
-        #sendBtn:hover:not(:disabled) {
-            background-color: #0056b3;                   /* 🔵 Темнее синий */
-            transform: translateY(-2px);                   /* ⬆️ Поднимаем кнопку на 2px вверх */
-            box-shadow: 0 4px 12px rgba(0,123,255,0.3); /* Большая тень*/
-        }
-        
-        /* Счётчик символов */
         .char-counter {
-            margin-top: 5px;    /* Маленький отступ сверху */
-            font-size: 12px;    /* Мелкий текст */
-            color: #6c757d;   /* Серый шрифт */
-            text-align: right;  /* Выравнивание справа */
+            margin-top: 5px;
+            font-size: 12px;
+            color: #6c757d;
+            text-align: right;
         }
         
-        /* Окно лога (Лог событий) */
+        .led-control {
+            text-align: center;
+        }
+        
+        .led-visual {
+            width: 100px;
+            height: 100px;
+            margin: 20px auto;
+            border-radius: 50%;
+            background: #ddd;
+            box-shadow: 
+                inset 0 0 20px rgba(0,0,0,0.2),
+                0 0 0 10px white,
+                0 0 0 12px #eee;
+            transition: all 0.3s ease;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 40px;
+        }
+        
+        .led-visual.on {
+            background: #ff4444;
+            box-shadow: 
+                inset 0 0 20px rgba(255,0,0,0.5),
+                0 0 20px rgba(255, 68, 68, 0.8),
+                0 0 0 10px white,
+                0 0 0 12px #eee;
+            animation: ledPulse 1.5s infinite;
+        }
+        
+        .led-visual.pulse {
+            animation: ledPulse 0.5s infinite;
+        }
+        
+        .led-visual.breathing {
+            animation: ledBreathing 3s infinite ease-in-out;
+        }
+        
+        @keyframes ledPulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+        
+        @keyframes ledBreathing {
+            0%, 100% { transform: scale(1); opacity: 0.3; }
+            50% { transform: scale(1.1); opacity: 1; }
+        }
+        
+        .radio-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        
+        .radio-option {
+            flex: 1;
+            min-width: 80px;
+        }
+        
+        .radio-option input[type="radio"] {
+            display: none;
+        }
+        
+        .radio-option label {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 15px 10px;
+            background: #f8f9fa;
+            border-radius: 10px;
+            border: 2px solid #dee2e6;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-align: center;
+        }
+        
+        .radio-option label i {
+            font-size: 20px;
+            margin-bottom: 8px;
+            color: var(--gray);
+        }
+        
+        .radio-option label span {
+            font-size: 13px;
+            font-weight: 600;
+        }
+        
+        .radio-option input[type="radio"]:checked + label {
+            border-color: var(--primary);
+            background: rgba(52, 152, 219, 0.1);
+        }
+        
+        .radio-option input[type="radio"]:checked + label i {
+            color: var(--primary);
+        }
+        
+        /* Стили для слайдера частоты */
+        .frequency-control {
+            margin-top: 20px;
+            padding-top: 20px;
+            border-top: 1px solid #eee;
+        }
+        
+        .slider-container {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            margin-top: 10px;
+        }
+        
+        .slider-value {
+            min-width: 50px;
+            text-align: center;
+            font-weight: bold;
+            color: var(--primary);
+            font-size: 16px;
+        }
+        
+        .frequency-slider {
+            flex: 1;
+            appearance: none;
+            -webkit-appearance: none;
+            height: 10px;
+            border-radius: 5px;
+            background: #ddd;
+            outline: none;
+        }
+        
+        .frequency-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: var(--primary);
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .frequency-slider::-webkit-slider-thumb:hover {
+            background: #2980b9;
+            transform: scale(1.1);
+        }
+        
+        .frequency-slider::-moz-range-thumb {
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: var(--primary);
+            cursor: pointer;
+            border: none;
+        }
+        
+        .slider-labels {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 5px;
+            font-size: 12px;
+            color: var(--gray);
+        }
+        
+        .info-box {
+            background: #e7f3ff;
+            padding: 15px;
+            border-radius: 8px;
+            border-left: 4px solid #007bff;
+            margin: 15px 0;
+        }
+        
+        .info-box p {
+            margin: 5px 0;
+            color: #004085;
+        }
+        
         #log {
-            background: #f5f5f5;           /* Светло-серый фон */
-            border: 2px solid #dee2e6;     /* Рамка */
-            border-radius: 8px;              /* Скруглённые углы */
-            padding: 15px;                   /* Внутренние отступы */
-            height: 350px;                   /* Фиксированная высота */
-            overflow-y: auto;                /* Вертикальная прокрутка если не влезает */
-            font-family: 'Courier New', monospace; /* Моноширинный шрифт */
-            margin-top: 20px;                /* Отступ сверху */
-            line-height: 1.6;                /* Высота строки (расстояние между строками) */
+            background: #f5f5f5;
+            border: 2px solid #dee2e6;
+            border-radius: 8px;
+            padding: 15px;
+            height: 350px;
+            overflow-y: auto;
+            font-family: 'Courier New', monospace;
+            margin-top: 20px;
+            line-height: 1.6;
         }
         
-        /* Одно сообщение в логе */
         .message {
-            margin: 8px 0;                     /* Отступы сверху и снизу */
-            padding: 8px;                      /* Внутренние отступы */
-            border-left: 3px solid #dee2e6;  /* Толстая левая граница */
-            border-right: 3px solid #dee2e6;  /* Толстая правая граница */
-            background: white;               /* Белый фон */
-            border-radius: 4px;                /* Слегка скруглённые углы */
+            margin: 8px 0;
+            padding: 8px;
+            border-left: 3px solid #dee2e6;
+            border-right: 3px solid #dee2e6;
+            background: white;
+            border-radius: 4px;
         }
         
-        /* Цветовое кодирование сообщений о кнопках */
         .btn1 { 
-            border-left-color: #007bff;  /* 🔵 Синяя граница для кнопки D2 */
-            border-right-color: #007bff;  /* 🔵 Синяя граница для кнопки D2 */
-            background: #e7f3ff;         /* 🔵 Светло-синий фон */
+            border-left-color: #007bff;
+            border-right-color: #007bff;
+            background: #e7f3ff;
         }
         .btn2 { 
-            border-left-color: #28a745;  /* 🟢 Зелёная граница для кнопки D3 */
-            border-right-color: #28a745;  /* 🟢 Зелёная граница для кнопки D3 */
-            background: #e8f5e9;         /* 🟢 Светло-зелёный фон */
+            border-left-color: #28a745;
+            border-right-color: #28a745;
+            background: #e8f5e9;
         }
         .btn3 { 
-            border-left-color: #ffc107;  /* 🟡 Жёлтая граница для кнопки D4 */
-            border-right-color: #ffc107;  /* 🟡 Жёлтая граница для кнопки D4 */
-            background: #fff8e1;         /* 🟡 Светло-жёлтый фон */
+            border-left-color: #ffc107;
+            border-right-color: #ffc107;
+            background: #fff8e1;
         }
         .system { 
-            border-left-color: #6c757d;  /* ⚫ Серый для системных сообщений */
-            border-right-color: #6c757d;  /* ⚫ Серый для системных сообщений */
+            border-left-color: #6c757d;
+            border-right-color: #6c757d;
         }
         .error { 
-            border-left-color: #dc3545;  /* 🔴 Красный для ошибок */
-            border-right-color: #dc3545;  /* 🔴 Красный для ошибок */
-            background: #ffe6e6;         /* 🔴 Светло-красный фон */
+            border-left-color: #dc3545;
+            border-right-color: #dc3545;
+            background: #ffe6e6;
         }
         .success { 
-            border-left-color: #28a745;  /* 🟢 Зелёный для успеха */
-            border-right-color: #28a745;  /* 🟢 Зелёный для успеха */
+            border-left-color: #28a745;
+            border-right-color: #28a745;
             background: #e8f5e9;
         }
         .warning { 
-            border-left-color: #ffc107;  /* 🟡 Жёлтый для предупреждений */
-            border-right-color: #ffc107;  /* 🟡 Жёлтый для предупреждений */
+            border-left-color: #ffc107;
+            border-right-color: #ffc107;
             background: #fff8e1;
         }
         .sent {
-            border-left-color: #17a2b8;  /* 🔵 Голубой для отправленных сообщений */
-            border-right-color: #17a2b8;  /* 🔵 Голубой для отправленных сообщений */
+            border-left-color: #17a2b8;
+            border-right-color: #17a2b8;
             background: #e0f7fa;
         }
         
-        /* Время в сообщениях */
         .time {
-            color: #999;        /* ⚫ Светло-серый цвет */
-            font-size: 0.85em;  /* 🔤 Чуть меньше основного текста (0.85 = 85%) */
+            color: #999;
+            font-size: 0.85em;
         }
         
-        /* Заголовки H1 и H2 */
-        h1 {
-            color: #2c3e50;  /* ⚫ Тёмно-серый цвет */
-            margin-bottom: 10px; /* ⬇️ Отступ снизу */
+        @media (max-width: 992px) {
+            main {
+                grid-template-columns: 1fr;
+            }
         }
         
-        h2 {
-            color: #34495e;                    /* ⚫ Чуть светлее чем H1 */
-            border-bottom: 2px solid #e9ecef;  /* Линия под заголовком */
-            padding-bottom: 10px;                 /* Отступ до линии */
-        }
-        
-        /* Группа кнопок */
-        .button-group {
-            display: flex;       /* Кнопки в ряд */
-            flex-wrap: wrap;     /* Переносятся на новую строку если не влезают */
-            gap: 10px;           /* Расстояние между кнопками */
-            margin: 15px 0;      /* Отступы сверху и снизу */
-        }
-        
-        /* Информационный блок с инструкцией (💡 Инструкция:) */
-        .info-box {
-            background: #e7f3ff;             /* 🔵 Светло-синий фон */
-            padding: 15px;                      /* Внутренние отступы */
-            border-radius: 8px;                 /* Скруглённые углы */
-            border-left: 4px solid #007bff;  /* Толстая синяя левая граница */
-            margin: 15px 0;                    /* Отступы сверху и снизу */
-        }
-        
-        /* Параграфы внутри info-box */
-        .info-box p {
-            margin: 5px 0;      /* Маленькие отступы */
-            color: #004085;  /* Тёмно-синий текст */
+        @media (max-width: 768px) {
+            .header-left h1 {
+                font-size: 22px;
+            }
+            
+            .radio-group {
+                flex-direction: column;
+            }
+            
+            .btn {
+                padding: 10px 15px;
+                font-size: 14px;
+            }
+            
+            .slider-container {
+                flex-direction: column;
+                align-items: stretch;
+                gap: 10px;
+            }
+            
+            .slider-value {
+                text-align: center;
+            }
         }
     </style>
 </head>
-
 <body>
-    <h1>🔌 Arduino WEB</h1>
-    <!-- Главный заголовок страницы -->
-    
     <div class="container">
-        <!-- Основной контейнер (коробка) с содержимым -->
+        <header>
+            <div class="header-left">
+                <h1><i class="fas fa-microchip"></i> Arduino WEB Dashboard</h1>
+            </div>
+            <div class="header-right">
+                <div class="status-indicator disconnected" id="statusIndicator">
+                    <div class="status-dot"></div>
+                    <span id="statusText">Не подключено</span>
+                </div>
+                <button class="btn btn-primary" id="connectBtn">
+                    <i class="fas fa-plug"></i> Подключиться
+                </button>
+                <button class="btn btn-danger" id="disconnectBtn" disabled>
+                    <i class="fas fa-power-off"></i> Отключиться
+                </button>
+            </div>
+        </header>
         
-        <h2>⚡ Управление подключением</h2>
-        <!-- Подзаголовок -->
-        
-        <div class="button-group">
-            <!-- Группа кнопок управления -->
-            
-            <button id="connectBtn">📡 Подключиться к Arduino</button>
-            <!-- Кнопка подключения. id="connectBtn" - уникальное имя для JavaScript -->
-            
-            <button id="disconnectBtn" disabled>✖ Отключиться</button>
-            <!-- disabled означает что кнопка сначала неактивна (серая) -->
-            
-            <button id="clearBtn">🗑 Очистить лог</button>
-            <!-- Кнопка для очистки журнала событий -->
-        </div>
-        
-        <div id="status" class="status disconnected">
-            ❌ Не подключено
-        </div>
-        <!-- Блок статуса. Показывает подключены мы или нет -->
-        
-        <!-- ========================================
-             📺 СЕКЦИЯ ОТПРАВКИ ТЕКСТА НА ДИСПЛЕЙ
-             ======================================== -->
-        <div class="display-control">
-            <h3>📺 Отправка текста на дисплей SSD1306</h3>
-            
-            <div class="input-group">
-                <!-- Группа: поле ввода + кнопка -->
+        <main>
+            <div class="main-content">
+                <div class="card">
+                    <h2 class="card-title"><i class="fas fa-tv"></i> Управление дисплеем SSD1306</h2>
+                    
+                    <div class="form-group">
+                        <label for="displayText"><i class="fas fa-keyboard"></i> Текст для дисплея:</label>
+                        <div class="input-group">
+                            <input 
+                                type="text"
+                                id="displayInput"
+                                placeholder="Введите текст для отображения на дисплее..."
+                                maxlength="100"
+                                disabled
+                            />
+                            <button class="btn btn-success" id="sendBtn" disabled>
+                                <i class="fas fa-paper-plane"></i> Отправить
+                            </button>
+                        </div>
+                        <div class="char-counter">
+                            <span id="charCount">0</span>/100 символов
+                        </div>
+                    </div>
+                    
+                    <div class="info-box">
+                        <p><strong>💡 Инструкция:</strong></p>
+                        <p>1. Откройте страницу через localhost или HTTPS - Web Serial API требует этого</p>
+                        <p>2. Нажмите "Подключиться" и выберите COM-порт Arduino</p>
+                        <p>3. Введите текст и нажмите "Отправить" - текст появится на дисплее</p>
+                        <p>4. Нажимайте физические кнопки D2, D3, D4 на Arduino</p>
+                    </div>
+                </div>
                 
-                <input 
-                    type="text"
-                    id="displayInput"
-                    placeholder="Введите текст для отображения на дисплее..."
-                    maxlength="100"
-                    disabled
-                />
-                <!-- type="text" - это текстовое поле -->
-                <!-- placeholder - серый текст-подсказка -->
-                <!-- maxlength="100" - максимум 100 символов -->
-                <!-- disabled - сначала неактивно (до подключения) -->
-                
-                <button id="sendBtn" disabled>📤 Отправить</button>
-                <!-- Кнопка отправки, тоже сначала неактивна -->
+                <div class="card">
+                    <h2 class="card-title"><i class="fas fa-list"></i> Лог событий</h2>
+                    <button class="btn btn-warning" id="clearBtn" style="margin-bottom: 10px;">
+                        <i class="fas fa-trash"></i> Очистить лог
+                    </button>
+                    <div id="log"></div>
+                </div>
             </div>
             
-            <div class="char-counter">
-                <span id="charCount">0</span>/100 символов
+            <div class="sidebar">
+                <div class="card led-control">
+                    <h2 class="card-title"><i class="fas fa-lightbulb"></i> Светодиод (пин 13)</h2>
+                    
+                    <div class="led-visual" id="ledVisual">
+                        <i class="fas fa-power-off"></i>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label><i class="fas fa-sliders-h"></i> Режим работы:</label>
+                        <div class="radio-group">
+                            <div class="radio-option">
+                                <input type="radio" id="ledOff" name="ledMode" value="off" checked>
+                                <label for="ledOff">
+                                    <i class="fas fa-power-off"></i>
+                                    <span>Выкл</span>
+                                </label>
+                            </div>
+                            <div class="radio-option">
+                                <input type="radio" id="ledOn" name="ledMode" value="on">
+                                <label for="ledOn">
+                                    <i class="fas fa-lightbulb"></i>
+                                    <span>Вкл</span>
+                                </label>
+                            </div>
+                            <div class="radio-option">
+                                <input type="radio" id="ledBlink" name="ledMode" value="blink">
+                                <label for="ledBlink">
+                                    <i class="fas fa-bolt"></i>
+                                    <span>Мигание</span>
+                                </label>
+                            </div>
+                            <div class="radio-option">
+                                <input type="radio" id="ledBreath" name="ledMode" value="breath">
+                                <label for="ledBreath">
+                                    <i class="fas fa-wind"></i>
+                                    <span>Дыхание</span>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Новый блок для управления частотой -->
+                    <div class="frequency-control" id="frequencyControl">
+                        <label><i class="fas fa-tachometer-alt"></i> Частота мигания:</label>
+                        <div class="slider-container">
+                            <input 
+                                type="range" 
+                                min="1" 
+                                max="10" 
+                                value="5" 
+                                class="frequency-slider" 
+                                id="frequencySlider"
+                                disabled
+                            >
+                            <div class="slider-value">
+                                <span id="frequencyValue">5</span>
+                            </div>
+                        </div>
+                        <div class="slider-labels">
+                            <span>Медленно</span>
+                            <span>Средне</span>
+                            <span>Быстро</span>
+                        </div>
+                    </div>
+                </div>
             </div>
-            <!-- Счётчик: сколько символов уже набрано -->
-        </div>
-        
-        <div class="info-box">
-            <!-- Информационный блок с инструкцией -->
-            <p><strong>💡 Инструкция:</strong></p>
-            <p>1. Нажмите "Подключиться к Arduino" и выберите COM-порт</p>
-            <p>2. Введите текст в поле и нажмите "Отправить" - текст появится на дисплее</p>
-            <p>3. Нажимайте физические кнопки D2, D3, D4 на Arduino - события отобразятся в логе</p>
-        </div>
-        
-        <h2>📋 Лог событий</h2>
-        <!-- Заголовок для журнала событий -->
-        
-        <div id="log"></div>
-        <!-- Пустой блок для лога. JavaScript будет его заполнять -->
+        </main>
     </div>
 
     <script>
-        
-        let port = null;           // Сюда сохраним COM-порт (пока пустая = null)
-        let reader = null;         // Объект для чтения данных с Arduino (пока пустой)
-        let writer = null;         // Объект для отправки данных в Arduino (пока пустой)
-        let isConnected = false;   // Флаг: true = подключено, false = не подключено
-        let isReading = false;     // Флаг: читаем ли мы сейчас данные
-
-        // ===== НАХОДИМ ЭЛЕМЕНТЫ НА СТРАНИЦЕ =====
-        // document - это вся наша веб-страница
-        // getElementById() - функция "найди элемент по ID"
+        let port = null;
+        let reader = null;
+        let writer = null;
+        let isConnected = false;
+        let isReading = false;
+        let currentFrequency = 5; // Значение по умолчанию (1-10)
         
         const connectBtn = document.getElementById('connectBtn');
-        // Находим кнопку "Подключиться" и сохраняем её в переменную connectBtn
-        
         const disconnectBtn = document.getElementById('disconnectBtn');
-        // Находим кнопку "Отключиться" и сохраняем её в переменную disconnectBtn
-        
         const clearBtn = document.getElementById('clearBtn');
-        // Находим кнопку "Очистить лог" и сохраняем её в переменную clearBtn
-        
         const logDiv = document.getElementById('log');
-        // Блок для журнала событий
-        
-        const statusDiv = document.getElementById('status');
-        // Блок статуса подключения
-        
+        const statusIndicator = document.getElementById('statusIndicator');
+        const statusText = document.getElementById('statusText');
         const displayInput = document.getElementById('displayInput');
-        // Поле для ввода текста
-        
         const sendBtn = document.getElementById('sendBtn');
-        // Кнопка "Отправить"
-        
         const charCount = document.getElementById('charCount');
-        // Счётчик символов
+        const ledVisual = document.getElementById('ledVisual');
+        const frequencySlider = document.getElementById('frequencySlider');
+        const frequencyValue = document.getElementById('frequencyValue');
+        const frequencyControl = document.getElementById('frequencyControl');
 
-        // ===== СЧЁТЧИК СИМВОЛОВ =====
-        // addEventListener - как сказать: "когда произойдёт событие, сделай..."
-        // 'input' - событие "пользователь ввёл что-то в поле"
-        
         displayInput.addEventListener('input', () => {
-            // Эта функция выполняется каждый раз когда меняется текст в поле
-            // () => { } - это стрелочная функция (короткий способ записи функции)
-            
             charCount.textContent = displayInput.value.length;
-            // displayInput.value - текст в поле ввода
-            // .length - количество символов
-            // textContent - меняем текст в счётчике
         });
 
-        // ===== ФУНКЦИЯ ДОБАВЛЕНИЯ СООБЩЕНИЙ В ЛОГ =====
-        function addLog(text, type = 'system') {
-            // text - текст сообщения (обязательный параметр)
-            // type = 'system' - тип сообщения (необязательный, по умолчанию 'system')
+        // Обработчик слайдера частоты
+        frequencySlider.addEventListener('input', function() {
+            const value = this.value;
+            frequencyValue.textContent = value;
+            currentFrequency = value;
             
-            // Получаем текущее время
-            const time = new Date().toLocaleTimeString();
-            // new Date() - создаёт объект с текущей датой и временем
-            // toLocaleTimeString() - превращает время в строку вида "14:30:45"
-            
-            // Создаём новый элемент <div> для сообщения
-            const message = document.createElement('div');
-            // createElement('div') - создаём новый пустой блок
-            
-            // Добавляем классы для стилизации (цвета из CSS)
-            message.className = `message ${type}`;
-            // Обратные кавычки ` позволяют вставлять переменные через ${}
-            // Например если type='btn1', то className будет "message btn1"
-            
-            // Заполняем содержимое элемента
-            message.innerHTML = `<span class="time">[${time}]</span> ${text}`;
-            // innerHTML - вставляем HTML-код внутрь элемента
-            // Получится: <span class="time">[14:30:45]</span> Текст сообщения
-            
-            // Добавляем сообщение в конец лога
-            logDiv.appendChild(message);
-            // appendChild - "добавь его как дочерний элемент внутрь блока"
-            
-            // ⬇️ Прокручиваем лог вниз чтобы видеть последнее сообщение
-            logDiv.scrollTop = logDiv.scrollHeight;
-            // scrollTop - текущая позиция прокрутки (куда прокручено)
-            // scrollHeight - полная высота содержимого
-            // Устанавливаем позицию прокрутки в самый низ
+            // Если активен режим мигания - отправляем новую частоту
+            if (isConnected && document.getElementById('ledBlink').checked) {
+                sendFrequency(value);
+            }
+        });
+function sendFrequency(freq) {
+    if (!isConnected) return;
+    
+    // Отправляем команду для установки частоты
+    const command = `LED:FREQ:${freq}`;
+    sendCommand(command).then(success => {
+        if (success) {
+            addLog(`📊 Частота мигания: ${freq}`, 'system');
+            updateLedVisualAnimation(freq);
+        }
+    });
+}
+
+        function updateLedVisualAnimation(freq) {
+            // Преобразуем значение 1-10 в интервал анимации (1-10 -> 2.0-0.2 секунды)
+            const animationSpeed = (11 - freq) / 5; // от 2.0 до 0.2
+            ledVisual.style.animationDuration = `${animationSpeed}s`;
         }
 
-        // ===== ФУНКЦИЯ ОБНОВЛЕНИЯ СТАТУСА ПОДКЛЮЧЕНИЯ =====
+        function addLog(text, type = 'system') {
+            const time = new Date().toLocaleTimeString();
+            const message = document.createElement('div');
+            message.className = `message ${type}`;
+            message.innerHTML = `<span class="time">[${time}]</span> ${text}`;
+            logDiv.appendChild(message);
+            logDiv.scrollTop = logDiv.scrollHeight;
+        }
+
+function updateStatus(connected) {
+    isConnected = connected;
+    
+    if (connected) {
+        statusIndicator.className = 'status-indicator connected';
+        statusText.textContent = 'Подключено';
+        connectBtn.disabled = true;
+        disconnectBtn.disabled = false;
+        displayInput.disabled = false;
+        sendBtn.disabled = false;
+        document.querySelectorAll('input[name="ledMode"]').forEach(el => el.disabled = false);
+        // По умолчанию ползунок отключен (пока не выбран режим мигания)
+        frequencySlider.disabled = true;
+    } else {
+        statusIndicator.className = 'status-indicator disconnected';
+        statusText.textContent = 'Не подключено';
+        connectBtn.disabled = false;
+        disconnectBtn.disabled = true;
+        displayInput.disabled = true;
+        sendBtn.disabled = true;
+        document.querySelectorAll('input[name="ledMode"]').forEach(el => el.disabled = true);
+        frequencySlider.disabled = true;
+        updateLedVisual('off');
+    }
+}
+
+function updateLedVisual(mode) {
+    ledVisual.className = 'led-visual';
+    
+    switch(mode) {
+        case 'off':
+            ledVisual.innerHTML = '<i class="fas fa-power-off"></i>';
+            ledVisual.style.animationDuration = '';
+            // Отключаем ползунок
+            frequencySlider.disabled = true;
+            break;
+        case 'on':
+            ledVisual.classList.add('on');
+            ledVisual.innerHTML = '<i class="fas fa-lightbulb"></i>';
+            ledVisual.style.animationDuration = '';
+            // Отключаем ползунок
+            frequencySlider.disabled = true;
+            break;
+        case 'blink':
+            ledVisual.classList.add('on', 'pulse');
+            ledVisual.innerHTML = '<i class="fas fa-bolt"></i>';
+            // Включаем ползунок
+            frequencySlider.disabled = false;
+            updateLedVisualAnimation(currentFrequency);
+            break;
+        case 'breath':
+            ledVisual.classList.add('on', 'breathing');
+            ledVisual.innerHTML = '<i class="fas fa-wind"></i>';
+            ledVisual.style.animationDuration = '';
+            // Отключаем ползунок
+            frequencySlider.disabled = true;
+            break;
+    }
+}
+
+document.querySelectorAll('input[name="ledMode"]').forEach(radio => {
+    radio.addEventListener('change', async function() {
+        if (!isConnected) return;
         
-        function updateStatus(connected) {
-            // connected - true (подключено) или false (не подключено)
+        const mode = this.value;
+        let command = '';
+        
+        switch(mode) {
+            case 'on': command = 'LED:ON'; break;
+            case 'off': command = 'LED:OFF'; break;
+            case 'blink': command = 'LED:BLINK'; break;
+            case 'breath': command = 'LED:FADE'; break;
+        }
+        
+        if (await sendCommand(command)) {
+            updateLedVisual(mode);
             
-            isConnected = connected;  
-            // Сохраняем состояние в глобальную переменную
-            
-            if (connected) {
+            // Если выбран режим мигания - отправляем текущую частоту
+            if (mode === 'blink') {
+                setTimeout(() => {
+                    sendFrequency(currentFrequency);
+                }, 100);
+            }
+        }
+    });
+});
+
+        async function sendCommand(command) {
+            if (!port || !port.writable) {
+                addLog('❌ Нет подключения к Arduino', 'error');
+                return false;
+            }
+
+            try {
+                if (!writer) {
+                    writer = port.writable.getWriter();
+                }
                 
-                statusDiv.className = 'status connected';
-                // Меняем класс на 'connected' - получим зелёный фон из CSS
+                const encoder = new TextEncoder();
+                const data = encoder.encode(`${command}\n`);
+                await writer.write(data);
                 
-                statusDiv.textContent = '✅ Подключено к Arduino';
-                // textContent - меняем текст внутри элемента
+                console.log(`Команда отправлена: ${command}`);
+                return true;
                 
-                connectBtn.disabled = true;
-                // Деактивируем кнопку "Подключиться" (она нам не нужна пока мы подключены к Arduino)
-                
-                disconnectBtn.disabled = false;
-                // Включаем кнопку "Отключиться" (она нам понадобится когда захотим отключится от Arduino)
-                
-                displayInput.disabled = false;
-                // Активируем поле ввода текста
-                
-                sendBtn.disabled = false;
-                // Активируем кнопку отправки
-                
-            } else {
-                
-                statusDiv.className = 'status disconnected';
-                // Класс 'disconnected' - красный фон из CSS
-                
-                statusDiv.textContent = '❌ Не подключено';
-                
-                connectBtn.disabled = false;
-                // Активируем кнопку "Подключиться"
-                
-                disconnectBtn.disabled = true;
-                // Деактивируем кнопку "Отключиться"
-                
-                displayInput.disabled = true;
-                // Деактивируем поле ввода
-                
-                sendBtn.disabled = true;
-                // Деактивируем кнопку отправки
+            } catch (error) {
+                console.error('Ошибка отправки команды:', error);
+                addLog(`❌ Ошибка отправки: ${error.message}`, 'error');
+                return false;
             }
         }
 
-        // ===== ФУНКЦИЯ ДЛЯ ПОЛНОГО СБРОСА СОЕДИНЕНИЯ =====
-        // async - означает что функция асинхронная
-        // Асинхронная - может "ждать" других операций не блокируя программу
-        
         async function hardResetConnection() {
-            // Эта функция полностью закрывает соединение с Arduino
-            
             console.log('Сбрасываем соединение...');
-            // console.log() - пишем сообщение в консоль браузера
-            // Консоль можно открыть клавишей F12 в браузере
-            
             isReading = false;
-            // Говорим что больше не читаем данные
             
-            // ===== 1. ЗАКРЫВАЕМ READER (чтение) =====
-            if (reader) {  
-                // if (reader) - проверяем существует ли reader
-                // Если reader = null, то условие false
-                
-                try {  
-                    // try = "попробуй сделать..."
-                    // Нужен чтобы ловить ошибки
-                    
+            if (reader) {
+                try {
                     await reader.cancel();
-                    // await = "подожди пока операция завершится"
-                    // cancel() - отменяем чтение данных
-                    
-                } catch (e) {  
-                    // catch = "если произошла ошибка, поймай её"
-                    // e - объект с информацией об ошибке
-                    
+                } catch (e) {
                     console.log('Ошибка отмены reader:', e.message);
-                    // Если ошибка - просто пишем в консоль и продолжаем
-                    // e.message - текст ошибки
                 }
-                
                 try {
                     reader.releaseLock();
-                    // releaseLock() - освобождаем "замок"
-                    // Как открыть замок на двери чтобы другие могли войти
                 } catch (e) {
                     console.log('Ошибка освобождения reader:', e.message);
                 }
-                
-                reader = null;  
-                // Обнуляем переменную (делаем пустой)
-                // null означает "ничего нет"
+                reader = null;
             }
             
-            // ===== 2. ЗАКРЫВАЕМ WRITER (запись) =====
-            if (writer) {  // Если writer существует
+            if (writer) {
                 try {
                     writer.releaseLock();
-                    // Освобождаем writer
                 } catch (e) {
                     console.log('Ошибка освобождения writer:', e.message);
                 }
-                writer = null;  // Обнуляем
+                writer = null;
             }
             
-            // ===== 3. ЗАКРЫВАЕМ COM-ПОРТ =====
-            if (port) {  // Если порт существует
+            if (port) {
                 try {
-                    // Сначала закрываем потоки данных
-                    // Поток - как труба по которой текут данные
-                    
-                    if (port.readable) {  
-                        // readable - поток для чтения (данные ОТ Arduino)
+                    if (port.readable) {
                         try {
                             await port.readable.cancel();
-                            // Отменяем поток чтения
                         } catch (e) {
                             console.log('Ошибка отмены readable:', e.message);
                         }
                     }
                     
-                    if (port.writable) {  
-                        // writable - поток для записи (данные В Arduino)
+                    if (port.writable) {
                         try {
                             await port.writable.close();
-                            // Закрываем поток записи
                         } catch (e) {
                             console.log('Ошибка закрытия writable:', e.message);
                         }
                     }
                     
-                    // Теперь закрываем сам порт
                     await port.close();
                     console.log('Порт успешно закрыт');
                     
                 } catch (e) {
                     console.log('Ошибка закрытия порта:', e.message);
                 } finally {
-                    // finally выполняется ВСЕГДА
-                    // Даже если была ошибка в try или catch
-                    port = null;  // Обнуляем переменную
+                    port = null;
                 }
             }
             
-            // ===== 4. ПАУЗА ДЛЯ ОСВОБОЖДЕНИЯ РЕСУРСОВ =====
             await new Promise(resolve => setTimeout(resolve, 200));
-            // Ждём 200 миллисекунд (0.2 секунды)
-            // Promise - обещание выполнить операцию
-            // setTimeout - таймер (выполнит функцию через указанное время)
-            // Это нужно чтобы операционная система успела освободить порт
             
-            // ===== 5. СБРАСЫВАЕМ ВСЕ ФЛАГИ =====
             isConnected = false;
             isReading = false;
             
             console.log('Сброс соединения завершен');
-            return true;  
-            // return - возвращаем значение из функции
-            // true означает "успех"
+            return true;
         }
 
-        // ===== ФУНКЦИЯ ОТПРАВКИ ТЕКСТА НА ARDUINO =====
-        
-        async function sendToDisplay(text) {
-            // text - текст который нужно отправить на дисплей
-            
-            // Проверяем есть ли соединение
-            if (!port || !port.writable) {
-                
-                addLog('❌ Нет подключения к Arduino', 'error');
-                return;  
-                // return без значения - выходим из функции
-                // Дальнейший код не выполнится
-            }
+async function sendToDisplay(text) {
+    if (!port || !port.writable) {
+        addLog('❌ Нет подключения к Arduino', 'error');
+        return;
+    }
 
-            try {
-                // Если writer ещё не создан - создаём его
-                if (!writer) {
-                    writer = port.writable.getWriter();
-                    // getWriter() - получаем объект для записи данных в порт
-                }
-
-                // TextEncoder - превращает текст в байты (числа)
-                // Компьютеры работают с числами, не с текстом!
-                const encoder = new TextEncoder();
-                
-                // Формируем команду: DISPLAY:текст\n
-                const data = encoder.encode(`DISPLAY:${text}\n`);
-                // encode() превращает текст в массив байтов
-                // \n - символ новой строки (как Enter)
-                // Arduino поймёт что команда закончилась когда получит \n
-                
-                // Отправляем данные в Arduino
-                await writer.write(data);
-                // write() - записать данные в порт
-                
-                // Добавляем сообщение в лог
-                addLog(`📤 Отправлено на дисплей: <strong>${text}</strong>`, 'sent');
-                // <strong> - HTML тег делает текст жирным
-                
-                // Очищаем поле ввода
-                displayInput.value = '';
-                // Делаем поле пустым
-                
-                charCount.textContent = '0';
-                // Обнуляем счётчик символов
-                
-            } catch (error) {
-                // Если произошла ошибка при отправке
-                console.error('Ошибка отправки:', error);
-                // console.error() - как console.log() но для ошибок (красный цвет в консоли)
-                
-                addLog(`❌ Ошибка отправки: ${error.message}`, 'error');
-            }
+    try {
+        if (!writer) {
+            writer = port.writable.getWriter();
         }
 
-        // ===== ОБРАБОТЧИК КНОПКИ "ОТПРАВИТЬ" =====
+        // Простая отправка текста
+        const encoder = new TextEncoder();
+        const data = encoder.encode(`DISPLAY:${text}\n`);
+        await writer.write(data);
         
+        addLog(`📤 Отправлено на дисплей: <strong>${text}</strong>`, 'sent');
+        
+        displayInput.value = '';
+        charCount.textContent = '0';
+        
+    } catch (error) {
+        console.error('Ошибка отправки:', error);
+        addLog(`❌ Ошибка отправки: ${error.message}`, 'error');
+    }
+}
+
         sendBtn.addEventListener('click', () => {
-            // Выполняется когда пользователь нажимает кнопку "Отправить"
-            // 'click' - событие "клик мышкой"
-            
             const text = displayInput.value.trim();
-            // .value - получаем текст из поля ввода
-            // .trim() - убираем пробелы в начале и конце
-            // Например "  привет  " станет "привет"
-            
-            if (text) {  
-                // if (text) - проверяем что текст НЕ пустой
-                // Пустая строка "" считается как false
-                sendToDisplay(text);  // Отправляем текст
+            if (text) {
+                sendToDisplay(text);
             } else {
-                // Если текст пустой
                 addLog('⚠️ Введите текст для отправки', 'warning');
             }
         });
 
-        // ===== ОБРАБОТЧИК НАЖАТИЯ ENTER В ПОЛЕ ВВОДА =====
-        
         displayInput.addEventListener('keypress', (e) => {
-            // 'keypress' - событие "нажата клавиша"
-            // e - объект события (информация о нажатой клавише)
-            
             if (e.key === 'Enter' && !sendBtn.disabled) {
-                // Если нажали Enter И кнопка отправки активна
-                
-                sendBtn.click();  
-                // Программно нажимаем кнопку "Отправить"
-                // Как будто пользователь кликнул по ней мышкой
+                sendBtn.click();
             }
         });
 
-        // ===== ОБРАБОТЧИК КНОПКИ "ПОДКЛЮЧИТЬСЯ" =====
-        
         connectBtn.addEventListener('click', async () => {
-            // Выполняется когда пользователь нажимает "Подключиться к Arduino"
-            // async - функция асинхронная (может использовать await)
-            
             try {
-                // 1. Сначала сбрасываем старое соединение (если было)
                 await hardResetConnection();
                 
-                // 2. Показываем сообщение о начале подключения
                 addLog('🔄 Устанавливаем соединение...', 'warning');
                 
-                // 3. Запрашиваем у пользователя выбор COM-порта
+                if (!('serial' in navigator)) {
+                    addLog('❌ Ваш браузер не поддерживает Web Serial API', 'error');
+                    addLog('💡 Используйте Chrome/Edge версии 89+ или Opera 76+', 'warning');
+                    return;
+                }
+                
                 port = await navigator.serial.requestPort();
-                // navigator.serial - API браузера для работы с COM-портами
-                // requestPort() - показывает окно выбора порта
-                // await - ждём пока пользователь выберет порт
-                // Результат сохраняется в переменную port
                 
-                // 4. Открываем выбранный порт
                 await port.open({ baudRate: 115200 });
-                // baudRate - скорость передачи данных (бит в секунду)
-                // 115200 - должно совпадать с настройкой в Arduino!
                 
-                // 5. Устанавливаем флаги и обновляем интерфейс
                 isReading = true;
-                updateStatus(true);  // Показываем что подключено
+                updateStatus(true);
                 addLog('✅ Подключение установлено!', 'success');
                 
-                // 6. Запускаем чтение данных из Arduino
                 readData();
-                // Вызываем функцию readData() которая начнёт читать данные
                 
             } catch (error) {
-                // Если произошла ошибка при подключении
                 console.error('Ошибка подключения:', error);
                 
                 if (error.name === 'NotFoundError') {
-                    // Если пользователь закрыл окно выбора порта
-                    // NotFoundError - стандартное название этой ошибки
                     addLog('❌ Порт не выбран', 'error');
+                } else if (error.name === 'SecurityError') {
+                    addLog('❌ Web Serial API требует HTTPS или localhost', 'error');
+                    addLog('💡 Откройте страницу через http://localhost/', 'warning');
+                } else if (error.name === 'InvalidStateError') {
+                    addLog('❌ Порт уже открыт', 'error');
                 } else {
-                    // Любая другая ошибка
                     addLog(`❌ Ошибка подключения: ${error.message}`, 'error');
                 }
                 
-                // В любом случае сбрасываем соединение
                 await hardResetConnection();
                 updateStatus(false);
             }
         });
 
-        // ===== ОБРАБОТЧИК КНОПКИ "ОТКЛЮЧИТЬСЯ" =====
-        
         disconnectBtn.addEventListener('click', async () => {
-            // Сохраняем оригинальный текст кнопки
             const originalText = disconnectBtn.textContent;
-            
-            // Меняем текст на "Отключаем..." чтобы показать процесс
             disconnectBtn.textContent = 'Отключаем...';
-            disconnectBtn.disabled = true;  // Блокируем кнопку
+            disconnectBtn.disabled = true;
             
             try {
-                // Выполняем сброс соединения
                 await hardResetConnection();
-                updateStatus(false);  // Обновляем статус на "не подключено"
+                updateStatus(false);
                 addLog('✅ Соединение разорвано', 'success');
-                
             } catch (error) {
                 console.error('Ошибка при отключении:', error);
                 addLog('⚠️ Соединение было прервано', 'warning');
                 updateStatus(false);
             } finally {
-                // finally выполняется ВСЕГДА (даже если была ошибка)
-                // Восстанавливаем кнопку
                 disconnectBtn.textContent = originalText;
                 disconnectBtn.disabled = true;
             }
         });
 
-        // ===== ОБРАБОТЧИК КНОПКИ "ОЧИСТИТЬ ЛОГ" =====
-        
         clearBtn.addEventListener('click', () => {
-            logDiv.innerHTML = '';  
-            // innerHTML = '' - делаем содержимое пустым
-            // Все сообщения в логе удаляются
-            
-            addLog('🗑️ Лог очищен', 'system');  
-            // Добавляем одно сообщение об очистке
+            logDiv.innerHTML = '';
+            addLog('🗑️ Лог очищен', 'system');
         });
 
-        // ===== ФУНКЦИЯ ЧТЕНИЯ ДАННЫХ ИЗ ARDUINO =====
-        
         async function readData() {
-            // Эта функция постоянно читает данные которые Arduino отправляет нам
-            
             try {
-                // TextDecoderStream - превращает байты обратно в текст
-                // Stream означает "поток" - данные идут непрерывно
                 const textDecoder = new TextDecoderStream();
-                
-                // Подключаем поток чтения из порта к декодеру
                 const readableStreamClosed = port.readable.pipeTo(textDecoder.writable);
-                // pipeTo - как труба: данные "текут" из порта в декодер
-                // readable - откуда читаем, writable - куда пишем
-                
-                // Создаём reader для чтения декодированного текста
                 reader = textDecoder.readable.getReader();
-                // getReader() - получаем объект для чтения
 
-                // Буфер для накопления данных
                 let buffer = '';
-                // Нужен потому что данные могут приходить частями!
-                // Например "BTN1_PRESSED" может прийти как "BTN1" и потом "_PRESSED"
                 
-                // Бесконечный цикл чтения (while = "пока")
                 while (isReading && port && port.readable) {
-                    // Цикл работает ПОКА:
-                    // - isReading === true (мы хотим читать)
-                    // - port существует
-                    // - port.readable существует (порт открыт для чтения)
-                    
                     try {
-                        // Читаем данные из потока
                         const { value, done } = await reader.read();
-                        // reader.read() возвращает объект с двумя полями:
-                        // value - прочитанные данные (текст)
-                        // done - true если поток закончился
-                        // { value, done } - деструктуризация (достаём поля из объекта)
                         
                         if (done) {
-                            // Если поток завершён - выходим из цикла
                             console.log('Поток чтения завершен');
-                            break;  // break = выйти из цикла
+                            break;
                         }
                         
-                        if (value) {  // Если есть новые данные
-                            // Добавляем данные в буфер
+                        if (value) {
                             buffer += value;
-                            // += означает "добавить в конец"
-                            
                             let newlineIndex;
-                            // Переменная для хранения позиции символа \n
                             
-                            // Обрабатываем все полные строки в буфере
                             while ((newlineIndex = buffer.indexOf('\n')) !== -1) {
-                                // indexOf('\n') - ищет символ новой строки
-                                // Возвращает позицию или -1 если не найден
-                                // !== -1 означает "нашли символ \n"
-                                // Цикл работает пока в буфере есть символы \n
-                                
-                                // Извлекаем одну строку (от начала до \n)
                                 const line = buffer.substring(0, newlineIndex).trim();
-                                // substring(0, newlineIndex) - берём часть строки от 0 до \n
-                                // trim() - убираем пробелы в начале и конце
-                                
-                                // Удаляем обработанную строку из буфера
                                 buffer = buffer.substring(newlineIndex + 1);
-                                // +1 чтобы пропустить сам символ \n
-                                // Оставляем в буфере только необработанную часть
                                 
-                                if (line) {  // Если строка не пустая
+                                if (line) {
                                     console.log('Получена строка от Arduino:', line);
-                                    handleMessage(line);  
-                                    // Передаём строку на обработку
+                                    handleMessage(line);
                                 }
                             }
                             
-                            // Защита от переполнения буфера
                             if (buffer.length > 1000) {
-                                // Если в буфере больше 1000 символов - что-то не так!
                                 console.warn('Буфер слишком большой, очищаем');
-                                // console.warn() - предупреждение (жёлтый цвет в консоли)
                                 buffer = '';
                             }
                         }
                     } catch (readError) {
-                        // Если произошла ошибка при чтении
-                        
                         if (!isReading) {
-                            // Если чтение было остановлено специально - это нормально
                             console.log('Чтение остановлено намеренно');
                             break;
                         }
-                        
-                        // Если другая ошибка - прокидываем её дальше
                         console.error('Ошибка чтения:', readError);
-                        throw readError;  
-                        // throw = "бросить" ошибку дальше
-                        // Ошибка попадёт в следующий catch
+                        throw readError;
                     }
                 }
             } catch (error) {
-                // Обработка критических ошибок
                 console.error('Ошибка в readData:', error);
                 
                 if (isConnected) {
-                    // Если мы считали что подключены - значит соединение потеряно
                     addLog('⚠️ Потеряно соединение с Arduino', 'warning');
                     await hardResetConnection();
                     updateStatus(false);
@@ -895,79 +1036,71 @@
             }
         }
 
-        // ===== ФУНКЦИЯ ОБРАБОТКИ СООБЩЕНИЙ ОТ ARDUINO =====
-        
         function handleMessage(message) {
-            // message - строка текста которую прислал Arduino
-            
-            // switch - проверяет значение переменной и выполняет разные действия
-            // Работает как много if-ов подряд, но удобнее и быстрее
-            
             switch(message) {
                 case 'BTN1_PRESSED':
-                    // Если Arduino прислал "BTN1_PRESSED"
                     addLog('🎮 <strong>Кнопка D2 нажата</strong>', 'btn1');
-                    break;  
-                    // break = выйти из switch (не проверять дальше)
+                    break;
                     
                 case 'BTN2_PRESSED':
-                    // Если нажата кнопка 2
                     addLog('🎮 <strong>Кнопка D3 нажата</strong>', 'btn2');
                     break;
                     
                 case 'BTN3_PRESSED':
-                    // Если нажата кнопка 3
                     addLog('🎮 <strong>Кнопка D4 нажата</strong>', 'btn3');
                     break;
                     
                 case 'ARDUINO_READY':
-                    // Arduino сообщил что готов к работе
                     addLog('✅ Arduino готов к работе', 'success');
                     break;
                     
                 case 'DISPLAY_OK':
-                    // Arduino успешно показал текст на дисплее
                     addLog('✅ Текст отображен на дисплее', 'success');
                     break;
                     
                 case 'DISPLAY_ERROR':
-                    // Arduino не смог показать текст
                     addLog('❌ Ошибка отображения на дисплее', 'error');
                     break;
                     
+                case 'LED_ON_OK':
+                    addLog('✅ Светодиод включен', 'success');
+                    break;
+                    
+                case 'LED_OFF_OK':
+                    addLog('✅ Светодиод выключен', 'system');
+                    break;
+                    
+                case 'LED_BLINK_OK':
+                    addLog('✅ Режим мигания активирован', 'warning');
+                    break;
+                    
+                case 'LED_FADE_OK':
+                    addLog('✅ Режим "дыхания" активирован', 'sent');
+                    break;
+                    
+                case 'LED_FREQ_OK':
+                    addLog('✅ Частота мигания обновлена', 'system');
+                    break;
+                    
                 default:
-                    // default = "во всех остальных случаях"
-                    // Если сообщение не подошло ни под один case
-                    addLog(`📡 ${message}`, 'system');
-                    // Показываем сообщение как есть
+                    if (message.startsWith('FREQ:')) {
+                        const freq = message.substring(5);
+                        addLog(`📊 Частота мигания установлена на: ${freq}`, 'system');
+                    } else {
+                        addLog(`📡 ${message}`, 'system');
+                    }
             }
         }
 
-        // ===== ИНИЦИАЛИЗАЦИЯ ПРИ ЗАГРУЗКЕ СТРАНИЦЫ =====
-        // Этот код выполняется один раз когда страница загрузилась
-        
-        updateStatus(false);  
-        // Устанавливаем начальный статус "не подключено"
-        
-        addLog('🚀 Готов к подключению. Нажмите "Подключиться к Arduino"', 'system');
-        // Добавляем первое сообщение в лог
+        updateStatus(false);
+        addLog('🚀 Готов к подключению. Нажмите "Подключиться"', 'system');
+        addLog('💡 Если кнопка не работает, откройте страницу через http://localhost/', 'warning');
 
-        // ===== ОБРАБОТЧИК ЗАКРЫТИЯ СТРАНИЦЫ =====
-        // Срабатывает когда пользователь закрывает вкладку или обновляет страницу
-        
         window.addEventListener('beforeunload', async () => {
-            // 'beforeunload' = "перед выгрузкой" (закрытием страницы)
-            // window - объект окна браузера
-            
             if (isConnected) {
-                // Если мы подключены - аккуратно закрываем соединение
                 await hardResetConnection();
-                // Важно закрыть порт иначе он может остаться занятым!
             }
         });
-        
     </script>
-    <!-- Конец блока <script> -->
 </body>
-<!-- Конец "тела" страницы -->
 </html>
